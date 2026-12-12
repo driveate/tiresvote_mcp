@@ -4,11 +4,10 @@ Independent MCP server for the TiresVote tire catalog and professional tire
 tests, served over stdio via FastMCP. Read-only access to the public Tires
 API (`https://api.wheel-size.com/v2/tires/`).
 
-**Status: v0.1.0 working local release.** 12 tools, four workflow prompts,
-a status resource, an offline test suite, an opt-in 12-request live smoke
-suite and a wheel build — all verified; the reproducible record is in
-[docs/validation.md](docs/validation.md). This is a local package: it is
-not published to PyPI and has no remote deployment.
+**Status: v0.1.0 published on [PyPI](https://pypi.org/project/tiresvote-mcp/).**
+12 tools, four workflow prompts, a status resource, an offline test suite, an
+opt-in 12-request live smoke suite, CI and wheel/sdist artifacts — all verified;
+the reproducible record is in [docs/validation.md](docs/validation.md).
 
 ## Product
 
@@ -65,8 +64,29 @@ mutations and a custom rating algorithm.
 
 ## Installation
 
-Requires Python >= 3.12 and [uv](https://docs.astral.sh/uv/). From a source
-checkout:
+Requires Python >= 3.12 and [uv](https://docs.astral.sh/uv/).
+
+### From PyPI via `uvx` (recommended)
+
+```sh
+uvx tiresvote-mcp --version
+```
+
+MCP client configuration (Claude Desktop, Claude Code, Cursor, etc.):
+
+```json
+{
+  "mcpServers": {
+    "tiresvote": {
+      "command": "uvx",
+      "args": ["tiresvote-mcp"],
+      "env": { "WHEELSIZE_API_KEY": "<your key>" }
+    }
+  }
+}
+```
+
+### From a source checkout
 
 ```sh
 uv sync --dev          # installs the package plus dev tools

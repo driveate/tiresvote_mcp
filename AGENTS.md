@@ -2,7 +2,7 @@
 
 This repository hosts `tiresvote-mcp`, an independent MCP server for the
 TiresVote tire catalog and professional tire tests (public Tires API, stdio
-transport) — a working local v0.1.0 release, not a published package.
+transport), published on PyPI as `tiresvote-mcp`.
 
 ## Start here
 
