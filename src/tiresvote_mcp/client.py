@@ -76,7 +76,7 @@ ALLOWED_PATHS = frozenset(
 # slash — rejects traversal, %-encoding, query/fragment injection and stray
 # placeholders by construction.
 _PATH_RESULT_RE = re.compile(r"^/v2/tires/[a-z0-9_-]+(?:/[a-z0-9_-]+)*/$")
-_PATH_PARAM_RE = re.compile(r"^[-A-Za-z0-9_]+$")
+_PATH_PARAM_RE = re.compile(r"^[a-z0-9_-]+$")
 
 _USER_KEY_RE = re.compile(r"\buser_key=[^\s&\"'<>]+", re.IGNORECASE)
 _CRED_PARAM_RE = re.compile(
@@ -89,7 +89,7 @@ _MAX_ERROR_LINES = 10
 
 # Map upstream API parameter codes to the MCP-facing names users see, plus
 # actionable hints for the most common invalid-value errors. rf is the
-# production-verified 'runflat_filter' flag (docs/contract-decisions).
+# production-verified 'runflat_filter' flag (docs/api-knowledge.md).
 _API_TO_MCP_PARAM = {
     "b": "brands",
     "reg": "regions",
@@ -482,12 +482,13 @@ class TiresClient:
             )
         values: dict[str, str] = {}
         for name, value in path_params.items():
-            text = value if isinstance(value, str) else str(value)
+            raw = value if isinstance(value, str) else str(value)
+            text = raw.strip().lower()
             if not _PATH_PARAM_RE.match(text):
                 raise ToolError(
                     f"Invalid {scrub_text(repr(name), self.secrets)} path parameter "
-                    f"{scrub_text(repr(text), self.secrets)}: expected a slug like "
-                    "'bridgestone' ([a-zA-Z0-9_-]+)."
+                    f"{scrub_text(repr(raw), self.secrets)}: expected a slug like "
+                    "'bridgestone' ([a-z0-9_-]+)."
                 )
             values[name] = text
         try:

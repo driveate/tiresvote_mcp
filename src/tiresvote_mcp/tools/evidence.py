@@ -32,8 +32,8 @@ from tiresvote_mcp.tools._annotations import EVIDENCE_ANNOTATIONS
 from tiresvote_mcp.tools._scope import require_client
 from tiresvote_mcp.tools.catalog import _nonempty
 
-# Upstream validates benchmark years as 1900..current_year+2 (snapshot: 2028).
-from tiresvote_mcp.tools.search import _MAX_YEAR
+# Schema uses a static upper bound; runtime validation enforces 1900..year+2.
+from tiresvote_mcp.tools.search import _SCHEMA_MAX_YEAR, _validate_years
 
 
 def _side_envelope(items: object, *, limit: int, offset: int, side: str) -> dict:
@@ -192,11 +192,11 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
     @mcp.tool(annotations=EVIDENCE_ANNOTATIONS, tags={"evidence"})
     async def tires_list_tests(
         years: Annotated[
-            list[Annotated[int, Field(ge=1900, le=_MAX_YEAR)]] | None,
+            list[Annotated[int, Field(ge=1900, le=_SCHEMA_MAX_YEAR)]] | None,
             Field(
                 max_length=20,
-                description=f"Test years recorded by the API, 1900–{_MAX_YEAR}, e.g. [2026]. "
-                "Sent as repeated 'year' params (at most 20 — an MCP-side bound)."
+                description="Test years recorded by the API (1900 through current year + 2), "
+                "e.g. [2026]. Sent as repeated 'year' params (at most 20 — an MCP-side bound).",
             ),
         ] = None,
         seasons: Annotated[
@@ -229,7 +229,7 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
         payload = await client.get(
             "/v2/tires/tests/",
             {
-                "year": _nonempty(years, "years", "[2026]"),
+                "year": _validate_years(_nonempty(years, "years", "[2026]"), "years"),
                 "season": _nonempty(seasons, "seasons", "['summer']"),
                 "automobile_type": automobile_type,
                 "page": page,

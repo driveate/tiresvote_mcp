@@ -221,14 +221,18 @@ def slice_envelope(
         "has_more": False,
         "truncated": truncated,
     }
+    hints: list[str] = []
     if offset + len(results) < available:
         envelope["has_more"] = True
         envelope["next_offset"] = offset + len(results)
-        envelope["hint"] = f"Call again with offset={offset + len(results)} for the next slice."
+        hints.append(f"Call again with offset={offset + len(results)} for the next slice.")
     if truncated:
-        envelope["hint"] = truncated_hint or (
-            "The upstream list was truncated by the API; narrow the filters to reach the rest."
+        hints.append(
+            truncated_hint
+            or "The upstream list was truncated by the API; narrow the filters to reach the rest."
         )
+    if hints:
+        envelope["hint"] = " ".join(hints)
     return envelope
 
 

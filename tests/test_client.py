@@ -221,6 +221,17 @@ async def test_slug_path_params_substituted(client):
     assert route.calls.last.request.url.path == "/v2/tires/catalog/michelin/"
 
 
+@respx.mock
+async def test_slug_path_params_normalized_to_lowercase_and_stripped(client):
+    route = respx.get(f"{BASE_URL}/v2/tires/catalog/michelin/").mock(
+        return_value=httpx.Response(200, json={"data": [], "meta": {}})
+    )
+
+    await client.get("/v2/tires/catalog/{brand}/", brand="  Michelin ")
+
+    assert route.calls.last.request.url.path == "/v2/tires/catalog/michelin/"
+
+
 async def test_unfilled_placeholder_rejected(client):
     with pytest.raises(ToolError):
         await client.get("/v2/tires/catalog/{brand}/")

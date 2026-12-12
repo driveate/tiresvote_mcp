@@ -90,3 +90,20 @@ and does not add to that count.
 Public documentation, descriptions and code comments are in English.
 Final scans found no stored API key or broken local links. The OpenAPI snapshot
 is unchanged (sha256 `6d1aef4e1bb09d96bb81ebc55b2543cce534dfc604c02a72dcb56772e3e56e22`).
+
+## Release-hardening verification (2026-12-12)
+
+- **Contract parity vs live `api.tiresvote.com`:** 0 structural diffs between
+  live `/v2/swagger/?format=openapi` and `docs/reference/tires-openapi-2026-09-27.json`.
+  `RatingSerializer` continues to return `score`, `popularity` and `tags` (now
+  populated with CoreScore v2 and Popularity v2.1 values).
+- **Offline checks:** `uv run ruff check .` clean; `uv run pytest -m "not integration" -q`
+  — **229 passed, 2 deselected** (includes calendar-stable schema tests, slug
+  normalization, whitespace trimming, combined `has_more`+`truncated` hints,
+  and version/tool-count sync across `pyproject.toml`, `__init__.py`,
+  `server.json` and `manifest.json`).
+- **Isolated wheel + stdio handshake:** built `dist/v0.1.0/tiresvote_mcp-0.1.0-py3-none-any.whl`
+  + sdist, installed into a clean throwaway Python 3.12 venv outside the
+  checkout, and ran `scripts/check_stdio.py` — **9/9 protocol checks passed**.
+- **Skipped:** live authenticated `tests/test_integration.py` (`--run-live`)
+  and PyPI upload (`UV_PUBLISH_TOKEN` not configured in this environment).

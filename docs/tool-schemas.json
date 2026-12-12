@@ -582,7 +582,7 @@
      "anyOf": [
       {
        "items": {
-        "maximum": 2028,
+        "maximum": 2100,
         "minimum": 1900,
         "type": "integer"
        },
@@ -594,7 +594,7 @@
       }
      ],
      "default": null,
-     "description": "Test years recorded by the API, 1900–2028, e.g. [2026]. Sent as repeated 'year' params (at most 20 — an MCP-side bound)."
+     "description": "Test years recorded by the API (1900 through current year + 2), e.g. [2026]. Sent as repeated 'year' params (at most 20 — an MCP-side bound)."
     }
    },
    "type": "object"
@@ -851,7 +851,7 @@
      "anyOf": [
       {
        "items": {
-        "maximum": 2028,
+        "maximum": 2100,
         "minimum": 1900,
         "type": "integer"
        },
@@ -863,7 +863,7 @@
       }
      ],
      "default": null,
-     "description": "Model production start years, 1900–2028, e.g. [2020, 2021]. Sent as repeated 'y' params (at most 20 values — an MCP-side bound)."
+     "description": "Model production start years (1900 through current year + 2), e.g. [2020, 2021]. Sent as repeated 'y' params (at most 20 values — an MCP-side bound)."
     },
     "regions": {
      "anyOf": [

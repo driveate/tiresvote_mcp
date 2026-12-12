@@ -6,12 +6,6 @@ resolution-markers = [
     "python_full_version < '3.14'",
 ]
 
-[manifest]
-constraints = [
-    { name = "fastmcp", specifier = "<4.0.6" },
-    { name = "ruff", specifier = "<0.16.9" },
-]
-
 [[package]]
 name = "aiofile"
 version = "3.12.3"

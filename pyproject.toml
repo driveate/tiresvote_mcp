@@ -10,7 +10,7 @@ authors = [
 ]
 keywords = ["mcp", "fastmcp", "tiresvote", "tires", "wheel-size"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -24,7 +24,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://www.tiresvote.com"
+Homepage = "https://tiresvote.com"
+Repository = "https://github.com/driveate/tiresvote_mcp"
+Issues = "https://github.com/driveate/tiresvote_mcp/issues"
+Documentation = "https://developer.wheel-size.com"
 "API Reference" = "https://api.wheel-size.com/v2/tires/swagger/"
 
 [dependency-groups]
@@ -44,15 +47,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tiresvote_mcp"]
-
-[tool.uv]
-# Resolution caps: keep the lockfile on releases that have had time to be
-# vetted (several newer releases were published within the last ~7 days).
-# Raise a cap deliberately after reviewing the newer release.
-constraint-dependencies = [
-    "fastmcp<4.0.6",
-    "ruff<0.16.9",
-]
 
 [tool.ruff]
 target-version = "py312"

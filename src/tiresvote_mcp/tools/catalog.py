@@ -36,7 +36,7 @@ _ORDERING_HELP = (
 
 
 def _nonempty(values: list | None, name: str, example: str) -> list | None:
-    """Reject an explicitly empty array (omission is the way to not filter)."""
+    """Reject an explicitly empty array and strip string elements."""
     if values is None:
         return None
     if not values:
@@ -46,7 +46,25 @@ def _nonempty(values: list | None, name: str, example: str) -> list | None:
         )
     if any(v is None or (isinstance(v, str) and not v.strip()) for v in values):
         raise ToolError(f"{name} must contain non-empty values, e.g. {example}.")
-    return values
+    return [v.strip() if isinstance(v, str) else v for v in values]
+
+
+def _nonblank(value: str | None, name: str, example: str) -> str | None:
+    """Reject a whitespace-only optional string and return it stripped."""
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        raise ToolError(f"{name} must be a non-empty string, e.g. {example}, or omitted.")
+    return cleaned
+
+
+def _required_text(value: str, name: str, example: str) -> str:
+    """Reject a whitespace-only required string and return it stripped."""
+    cleaned = value.strip()
+    if not cleaned:
+        raise ToolError(f"{name} must be a non-empty string, e.g. {example}.")
+    return cleaned
 
 
 def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
@@ -82,17 +100,9 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
         true. If ``truncated`` is true, upstream withheld part of the list —
         narrow ``price_segments`` and call again.
         """
-        if price_segments is not None:
-            if not price_segments:
-                raise ToolError(
-                    "price_segments was passed as an empty list. Pass segment slugs "
-                    "(e.g. ['premium']) or omit the parameter entirely."
-                )
-            if any(not isinstance(s, str) or not s.strip() for s in price_segments):
-                raise ToolError("price_segments must contain non-empty slug strings, e.g. ['premium'].")
         payload = await client.get(
             "/v2/tires/catalog/",
-            {"price_segment": [s.strip() for s in price_segments] if price_segments else None},
+            {"price_segment": _nonempty(price_segments, "price_segments", "['premium']")},
         )
         return ensure_within_budget(
             slice_envelope(
@@ -200,7 +210,7 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
                 "runflat": runflat,
                 "show_discontinued": include_discontinued,
                 "show_oe": include_oe,
-                "ordering": ordering,
+                "ordering": _nonblank(ordering, "ordering", "'-popularity,-score,slug'"),
             },
             brand=brand.strip(),
         )

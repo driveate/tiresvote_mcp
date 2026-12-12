@@ -1,0 +1,30 @@
+{
+  "name": "tiresvote-mcp",
+  "display_name": "TiresVote Tire Catalog & Tests",
+  "description": "MCP server for the TiresVote tire catalog, known size variants, community pros/cons, related materials, and independent professional tire tests",
+  "version": "0.1.0",
+  "author": {
+    "name": "WHEEL SIZE KZ LLP",
+    "url": "https://tiresvote.com"
+  },
+  "repository": "https://github.com/driveate/tiresvote_mcp",
+  "license": "MIT",
+  "categories": ["automotive", "e-commerce", "data"],
+  "transport": ["stdio"],
+  "install": {
+    "command": "uvx",
+    "args": ["tiresvote-mcp"]
+  },
+  "auth": {
+    "type": "env",
+    "env_var": "WHEELSIZE_API_KEY",
+    "description": "API key from developer.wheel-size.com (shared with Wheel Fitment API)",
+    "sign_up_url": "https://developer.wheel-size.com"
+  },
+  "tools_count": 12,
+  "tool_categories": {
+    "catalog": "Tire brands, models, known size variants, market regions, and performance categories",
+    "search": "Free-text model lookup and parametric advanced search across catalog and variant facets",
+    "evidence": "Published buy/not-buy reasons, related materials, and independent professional tire tests"
+  }
+}

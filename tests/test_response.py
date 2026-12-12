@@ -190,7 +190,8 @@ def test_slice_envelope_truncated_when_count_exceeds_available():
     assert env["truncated"] is True
     assert env["total"] == 400 and env["available_count"] == 200
     assert env["has_more"] is True and env["next_offset"] == 50
-    assert "hint" in env
+    assert "offset=50" in env["hint"]
+    assert "truncated" in env["hint"].lower()
 
 
 def test_slice_envelope_more_than_200_brand_rows_still_navigable():

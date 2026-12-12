@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.driveate/tiresvote-mcp",
+  "title": "TiresVote Tire Catalog & Tests",
+  "description": "Official MCP server for the TiresVote tire catalog, size availability, pros/cons, and independent professional tire tests",
+  "repository": {
+    "url": "https://github.com/driveate/tiresvote_mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "tiresvote-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "WHEELSIZE_API_KEY",
+          "description": "API key from developer.wheel-size.com (shared with Wheel Fitment API)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

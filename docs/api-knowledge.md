@@ -16,7 +16,7 @@ verification before the fact is relied upon in the tool contract.
 
 1. Snapshot of the real OpenAPI schema from production — what the API
    actually serves (paths, params, response shape).
-2. Backend source `tiresvote@9a461a0` (`src/tires/api/rest/*`) — semantics of
+2. Backend source `tiresvote` (`src/apps/api/v2/*`) — semantics of
    filters and error paths; the deployed version may lag the checkout.
 3. Saved frontend fragments — `wheel-size.com` markup is only a navigation
    clue and a source of control identifiers.
@@ -43,8 +43,8 @@ verification before the fact is relied upon in the tool contract.
   all data, not instructions; the LLM output uses `evidence_url` links for
   evidence.
 - Sizes in `has_mode`/`t` come in the common tire notation (`215/55R17`);
-  limits: `t` — up to 20 values, `has_mode` — up to 10 values of up to 30
-  chars (**schema**; the 30-char limit confirmed **live** by a 400).
+  upstream enforces `max_length=30` per `has_mode` value (confirmed **live**
+  by a 400); MCP bounds both `sizes` lists at 20 values.
 
 ## Response shape, links and projections
 
@@ -53,8 +53,8 @@ verification before the fact is relied upon in the tool contract.
   on `bnb` and test detail it may be `{}`.
 - `meta.pagination` links are absolute `api.wheel-size.com` URLs **without**
   `user_key` (checked **live** — server-side they are rendered before the key
-  is attached). Defense in depth: `url.py` already scrubs the key from any
-  string.
+  is attached). Defense in depth: `client.py` (`sanitize_url`/`scrub_data`)
+  already scrubs the key from any string.
 - Compact projections inside `data` are defined in the inventory; the fields
   below are schema-guaranteed.
 - `price_segment` is a display string (`Premium`/`Mid-Range`/`Economy`), not
@@ -92,7 +92,7 @@ verification before the fact is relied upon in the tool contract.
   - regions: 20 entries, `tree_level` 1–3, `countries` only on deeper levels.
   - performance-categories: 26 entries, nested `season`/`automobile_type`
     can be `{slug: null, display: null}`.
-  - pagination links are keyless — `url.py` still redacts defensively.
+  - pagination links are keyless — `client.py` still redacts defensively.
 
 ## Errors, safety, secrets
 

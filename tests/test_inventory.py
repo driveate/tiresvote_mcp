@@ -119,6 +119,26 @@ async def test_key_contract_points_visible_in_schema():
     assert "RunFlat-ONLY" in adv["runflat_filter"]["description"] or "not an exclusion" \
         in adv["runflat_filter"]["description"]
 
+
+async def test_release_metadata_versions_and_tool_count_in_sync():
+    """Keep package version and tool count consistent across release manifests."""
+    import tomllib
+
+    from tiresvote_mcp import __version__
+
+    root = Path(__file__).parent.parent
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+    server_meta = json.loads((root / "server.json").read_text())
+    manifest = json.loads((root / "manifest.json").read_text())
+
+    expected = pyproject["project"]["version"]
+    assert __version__ == expected
+    assert server_meta["version"] == expected
+    assert server_meta["packages"][0]["version"] == expected
+    assert manifest["version"] == expected
+    tools = await _registered()
+    assert manifest["tools_count"] == len(tools)
+
     bnb = tools["tires_get_pros_cons"]["input_schema"]["properties"]
     assert {"buy_offset", "not_buy_offset"} <= set(bnb)
     assert "independent" in bnb["buy_offset"]["description"].lower()

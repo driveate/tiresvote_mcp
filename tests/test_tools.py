@@ -667,3 +667,42 @@ async def test_get_test_participant_without_product_slug_rejected():
         await _call(
             server, "tires_get_test", {"slug": "2027-adac-winter-tire-test-r17"}
         )
+
+
+async def test_whitespace_only_query_and_ordering_rejected():
+    router = Router().add("/v2/tires/search/", _fixture("search.json"))
+    router.add("/v2/tires/search/advanced/", _fixture("search_advanced.json"))
+    server = _server(router)
+
+    with pytest.raises(ToolError, match="query"):
+        await _call(server, "tires_search", {"query": "   "})
+    with pytest.raises(ToolError, match="ordering"):
+        await _call(server, "tires_search_advanced", {"ordering": "   "})
+    assert router.requests == []
+
+
+async def test_list_filter_values_stripped_before_sending_upstream():
+    router = Router().add("/v2/tires/catalog/michelin/", _fixture("catalog_brand.json"))
+    server = _server(router)
+
+    await _call(
+        server,
+        "tires_list_brand_tires",
+        {"brand": "Michelin", "regions": [" eudm "], "ordering": " -score "},
+    )
+    req = router.requests[-1]
+    assert req.url.path == "/v2/tires/catalog/michelin/"
+    assert req.url.params.get_list("region") == ["eudm"]
+    assert req.url.params.get_list("ordering") == ["-score"]
+
+
+async def test_future_year_beyond_rolling_limit_rejected_at_runtime():
+    router = Router().add("/v2/tires/search/advanced/", _fixture("search_advanced.json"))
+    router.add("/v2/tires/tests/", _fixture("tests_list.json"))
+    server = _server(router)
+
+    with pytest.raises(ToolError, match="production_years"):
+        await _call(server, "tires_search_advanced", {"production_years": [2099]})
+    with pytest.raises(ToolError, match="years"):
+        await _call(server, "tires_list_tests", {"years": [2099]})
+    assert router.requests == []

@@ -30,10 +30,26 @@ from tiresvote_mcp.projections import ensure_within_budget, map_search_row
 from tiresvote_mcp.response import api_page_envelope
 from tiresvote_mcp.tools._annotations import SEARCH_ANNOTATIONS
 from tiresvote_mcp.tools._scope import require_client
-from tiresvote_mcp.tools.catalog import _nonempty
+from tiresvote_mcp.tools.catalog import _nonblank, _nonempty, _required_text
 
-# Upstream validates production years as 1900..current_year+2 (snapshot: 2028).
-_MAX_YEAR = date.today().year + 2
+# Schema uses a static upper bound so the registered JSON Schema stays stable
+# across calendar years; runtime validation enforces upstream's 1900..year+2.
+_SCHEMA_MAX_YEAR = 2100
+
+
+def _validate_years(years: list[int] | None, name: str) -> list[int] | None:
+    """Enforce upstream's rolling 1900..current_year+2 bound at call time."""
+    if years is None:
+        return None
+    max_year = date.today().year + 2
+    bad = [y for y in years if y < 1900 or y > max_year]
+    if bad:
+        from fastmcp.exceptions import ToolError
+
+        raise ToolError(
+            f"{name} contains out-of-range year(s) {bad}: valid range is 1900–{max_year}."
+        )
+    return years
 
 _PAGE = Annotated[int, Field(ge=1, description="API page number (>=1). Default 1.")]
 _PER_PAGE = Annotated[
@@ -83,7 +99,7 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
         """
         payload = await client.get(
             "/v2/tires/search/",
-            {"query": query.strip(), "page": page, "per_page": per_page},
+            {"query": _required_text(query, "query", "'pilot sport'"), "page": page, "per_page": per_page},
         )
         return ensure_within_budget(
             api_page_envelope(
@@ -152,11 +168,11 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
             ),
         ] = None,
         production_years: Annotated[
-            list[Annotated[int, Field(ge=1900, le=_MAX_YEAR)]] | None,
+            list[Annotated[int, Field(ge=1900, le=_SCHEMA_MAX_YEAR)]] | None,
             Field(
                 max_length=20,
-                description=f"Model production start years, 1900–{_MAX_YEAR}, e.g. [2020, 2021]. "
-                "Sent as repeated 'y' params (at most 20 values — an MCP-side bound)."
+                description="Model production start years (1900 through current year + 2), "
+                "e.g. [2020, 2021]. Sent as repeated 'y' params (at most 20 values — an MCP-side bound).",
             ),
         ] = None,
         tire_widths: Annotated[
@@ -305,7 +321,7 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
                     "['car-max-performance-summer']",
                 ),
                 "ps": _nonempty(price_segments, "price_segments", "['premium']"),
-                "y": _nonempty(production_years, "production_years", "[2020]"),
+                "y": _validate_years(_nonempty(production_years, "production_years", "[2020]"), "production_years"),
                 "tw": _nonempty(tire_widths, "tire_widths", "[205]"),
                 "ar": _nonempty(aspect_ratios, "aspect_ratios", "[45]"),
                 "rd": _nonempty(rim_diameters, "rim_diameters", "[17]"),
@@ -318,7 +334,7 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
                 "xl": extra_load,
                 "ms": mud_and_snow,
                 "nw": nordic_winter,
-                "ordering": ordering,
+                "ordering": _nonblank(ordering, "ordering", "'-popularity,-score,slug'"),
                 "page": page,
                 "per_page": per_page,
             },
