@@ -1,6 +1,28 @@
 # Validation record
 
-## Public tire identifiers · 16 December 2026 (UTC)
+## v0.2.0 · 16 December 2026 (UTC)
+
+The [GitHub release](https://github.com/driveate/tiresvote_mcp/releases/tag/v0.2.0)
+and [PyPI package](https://pypi.org/project/tiresvote-mcp/0.2.0/) came from
+commit `0035583`. The wheel and source archive downloaded from both sites
+matched the local build byte for byte. The GitHub release includes
+`SHA256SUMS.txt` for both files.
+
+* [CI](https://github.com/driveate/tiresvote_mcp/actions/runs/49879152625)
+  passed on Python 3.12 and 3.13. Locally, 325 offline tests passed and
+  Ruff found no issues. Both opt-in tests passed separately, exercising
+  all 12 tools against the public Tires Catalog API v2.
+* A clean Python 3.12.12 environment installed the package directly from
+  PyPI with caching disabled. The installed server passed all nine stdio
+  checks and reported version `0.2.0`. Both pinned and unpinned `uvx`
+  commands resolved to this release.
+* The PyPI installation repeated the eight live calls in the table below
+  over stdio. Both GTIN forms and the EPREL number returned the same
+  registration. Two consecutive Toyo pages returned 116 registrations
+  for 20 sizes. A separate offline replay covered all 84 sizes and 349
+  registrations in the saved Toyo sample.
+
+## Pre-release identifier checks · 16 December 2026 (UTC)
 
 These checks cover the local release candidate built on v0.1.0 with Python
 3.12.12. The published reference is the

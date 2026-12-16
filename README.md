@@ -4,7 +4,7 @@ Independent MCP server for the TiresVote tire catalog and professional tire
 tests, served over stdio via FastMCP. Read-only access to the public Tires
 Catalog API v2 (`https://api.wheel-size.com/v2/tires/`).
 
-[Install from PyPI](https://pypi.org/project/tiresvote-mcp/) · [Tool reference](https://github.com/driveate/tiresvote_mcp/blob/main/docs/tools-inventory.md) · [Validation](https://github.com/driveate/tiresvote_mcp/blob/main/docs/validation.md)
+**[v0.2.0 on PyPI](https://pypi.org/project/tiresvote-mcp/0.2.0/)** · [Release notes](https://github.com/driveate/tiresvote_mcp/releases/tag/v0.2.0) · [Tool reference](https://github.com/driveate/tiresvote_mcp/blob/main/docs/tools-inventory.md) · [Validation](https://github.com/driveate/tiresvote_mcp/blob/main/docs/validation.md)
 
 ## Product
 
@@ -99,6 +99,10 @@ Requires Python >= 3.12 and [uv](https://docs.astral.sh/uv/).
 ```sh
 uvx tiresvote-mcp --version
 ```
+
+If `uvx` still runs an older version, run `uvx --refresh tiresvote-mcp --version`.
+Update any explicit version pin to `0.2.0` and restart your MCP client to
+reload the tool definitions. Keep the existing `WHEELSIZE_API_KEY`.
 
 MCP client configuration (Claude Desktop, Claude Code, Cursor, etc.):
 
