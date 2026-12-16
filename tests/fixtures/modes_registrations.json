@@ -1,0 +1,96 @@
+{
+  "data": [
+    {
+      "sizing_system": "metric",
+      "text": "185/60 R15 88T XL",
+      "tire_width": 185,
+      "aspect_ratio": 60,
+      "rim_diameter": 15.0,
+      "overall_diameter": null,
+      "section_width": null,
+      "load_index": 88,
+      "dual_load_index": null,
+      "speed_index": "T",
+      "extra_load": true,
+      "mud_and_snow": true,
+      "rim_protection": false,
+      "registrations": [
+        {
+          "eprel_id": "1973657",
+          "eprel_source": "EPREL",
+          "eprel_url": "https://evil.example/screen/product/tyres/1973657",
+          "type_id": "NEX-WI3-18560R15",
+          "tyre_class": "C1",
+          "checked": "2026-12-01",
+          "gtin": "08807622223389",
+          "gtin_source": "eprel",
+          "eu_label": {
+            "fuel_efficiency": "D",
+            "wet_grip": "C",
+            "noise_class": "B",
+            "noise_db": 70,
+            "snow_grip": true,
+            "ice_grip": false,
+            "unlisted_label_field": "must-not-leak"
+          },
+          "supplier_private_note": "must-not-leak"
+        },
+        {
+          "eprel_id": "1973658",
+          "eprel_source": "EPREL",
+          "eprel_url": "https://eprel.ec.europa.eu/screen/product/tyres/1973658",
+          "type_id": "NEX-WI3-18560R15-B",
+          "tyre_class": "C1",
+          "checked": "2026-11-15",
+          "gtin": null,
+          "gtin_source": null,
+          "eu_label": {
+            "fuel_efficiency": null,
+            "wet_grip": null,
+            "noise_class": null,
+            "noise_db": null,
+            "snow_grip": false,
+            "ice_grip": false
+          }
+        }
+      ],
+      "internal_batch": "must-not-leak"
+    },
+    {
+      "sizing_system": "metric",
+      "text": "195/65 R15 91T",
+      "tire_width": 195,
+      "aspect_ratio": 65,
+      "rim_diameter": 15.0,
+      "overall_diameter": null,
+      "section_width": null,
+      "load_index": 91,
+      "dual_load_index": null,
+      "speed_index": "T",
+      "extra_load": false,
+      "mud_and_snow": true,
+      "rim_protection": false,
+      "registrations": [],
+      "internal_batch": "must-not-leak"
+    },
+    {
+      "sizing_system": "metric",
+      "text": "205/55 R16 91H",
+      "tire_width": 205,
+      "aspect_ratio": 55,
+      "rim_diameter": 16.0,
+      "overall_diameter": null,
+      "section_width": null,
+      "load_index": 91,
+      "dual_load_index": null,
+      "speed_index": "H",
+      "extra_load": false,
+      "mud_and_snow": false,
+      "rim_protection": false,
+      "internal_batch": "must-not-leak"
+    }
+  ],
+  "meta": {
+    "count": 3
+  }
+}

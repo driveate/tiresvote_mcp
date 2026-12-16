@@ -1,10 +1,86 @@
-# Validation record — v0.1.0
+# Validation record
+
+## Public tire identifiers · 16 December 2026 (UTC)
+
+These checks cover the local release candidate built on v0.1.0 with Python
+3.12.12. The published reference is the
+[December Swagger snapshot](reference/tires-openapi-2026-12-16.json).
+Older live samples, counts and schema hashes below apply to the dates of
+those earlier runs.
+
+### Offline suite and package
+
+```sh
+uv run pytest -m "not integration" -q
+uv run ruff check .
+uv build
+```
+
+* **325 offline tests passed.** The two opt-in integration tests were
+  deselected. A separate run with a synthetic key and no `--run-live`
+  skipped both integration tests. Ruff found no issues.
+* All 12 registered tools retained their names and matched the documented
+  input schemas and descriptions. All declared parameter defaults passed
+  JSON Schema validation. The server still has four prompts and the
+  `config://status` resource.
+* The wheel and source distribution built offline. After installing the
+  wheel in an isolated environment outside the checkout, all nine checks
+  in `scripts/check_stdio.py` passed. The installed CLI also handled the
+  identifier lookups and all 84 variants and 349 registrations of Toyo
+  Proxes Comfort over stdio with a local HTTP fixture server.
+
+### Contract checks
+
+The registered tools replayed 11 lookup cases and five full size lists
+against saved responses. The lists covered 850 variants, 1,262
+registrations and 175 public barcodes. Every registration, including
+nullable fields and negative grip flags, matched its source. The same
+size calls with default options omitted registration data.
+
+A separate offline check used all 43,569 expected registration records
+from a fixed catalog snapshot, including 14,984 GTINs. It preserved real
+registration groups and used synthetic size designations to check ordering
+and continuation across 1,311 models. With a maximum of 20 rows the
+server returned 4,287 pages. With a maximum of 50 it returned 2,205.
+Both traversals retained every record, and each page made one mocked GET.
+The five models above were also checked with the sizes as published.
+A synthetic variant with 106 registrations fit in 39,986 bytes.
+Requesting two rows returned the same complete first row and
+`next_offset` as requesting a single row. A variant that cannot fit even
+on its own still raised a tool error.
+These external datasets are validation evidence only. The automated suite
+uses small synthetic fixtures in this repository.
+
+### Opt-in production checks
+
+```sh
+uv run pytest tests/test_integration.py -m integration --run-live -q
+```
+
+With `WHEELSIZE_API_KEY` supplied separately, both opt-in checks passed
+through the public Wheel-Size gateway, covering all 12 tools with retries
+disabled. Eight additional read-only calls through the registered client
+checked the December paths.
+
+| Tool | Arguments | Expected result |
+| --- | --- | --- |
+| `tires_search` | `{"gtin":"8807622223389"}`, `{"gtin":"08807622223389"}` and `{"eprel_id":"1973657"}` as separate calls | Same Nexen model, size and single registration |
+| `tires_list_sizes` | `{"brand":"nexen","product":"winguard-ice-3","include_registrations":true,"limit":3}` | Same first variant as the lookup in this sample |
+| `tires_search` | `{"eprel_id":"2749363"}` | Matched registration with a null barcode |
+| `tires_search` | `{"eprel_id":"99999999999"}` | No unique match on the check date |
+| `tires_list_sizes` | `{"brand":"toyo","product":"proxes-comfort","include_registrations":true}` and then the returned `next_offset` | 10 sizes on each page, 116 registrations total, both pages under 40,000 bytes |
+
+These are observations from one snapshot. Coverage, size order and
+pagination can change with the catalog. Follow the returned continuation
+instead of hard-coding an offset.
+
+## v0.1.0 baseline
 
 Verification of the local `tiresvote-mcp` release on Python 3.12.0,
 2026-09-27. Development commands run from a source checkout with `uv`;
 the installed-wheel check runs outside the checkout.
 
-## Offline
+### Offline
 
 ```sh
 uv sync --dev                          # resolve + install dev group
@@ -25,7 +101,7 @@ uv build                               # wheel + sdist in dist/
   cases in [scenarios.md](scenarios.md) are a manual rubric — no paid LLM
   evaluation was run.
 
-## Contract replay (offline)
+### Contract replay (offline)
 
 The 63 successful sanitized responses recorded during live probing were
 replayed through the registered FastMCP `Client` with a `MockTransport` —
@@ -34,7 +110,7 @@ zero network. 63/63 passed; the largest real-example tool response was
 (`MAX_RESPONSE_BYTES` in `src/tiresvote_mcp/projections.py`; the ~8k-token
 per-response budget is an approximate target, not a hard guarantee).
 
-## Wheel install + stdio handshake
+### Wheel install + stdio handshake
 
 The wheel built by `uv build` was installed into an independent venv from
 the built artifact (locked runtime dependencies, no editable source).
@@ -51,7 +127,7 @@ JSON-RPC only, and a synthetic key absent from output. `check_stdio.py`
 takes the server command after `--` (`--timeout SECONDS` bounds each
 response wait).
 
-## Live MCP smoke (opt-in)
+### Live MCP smoke (opt-in)
 
 Run 2026-09-27T16:25:34 UTC against production with the shared key injected
 from the environment — never stored or printed:
@@ -65,7 +141,7 @@ WHEELSIZE_API_KEY='<your key>' uv run pytest -m integration --run-live -q
 runs only when both `--run-live` and `WHEELSIZE_API_KEY` are present, and
 the default suite stays offline even when the key is set.
 
-## Production traffic totals
+### Production traffic totals
 
 - 74 serialized GET probes on all 12 endpoints — upstream contract evidence
   in [live-validation.md](live-validation.md).
@@ -75,7 +151,7 @@ the default suite stays offline even when the key is set.
 87 real production GETs in total. The 63-response replay is fully offline
 and does not add to that count.
 
-## Known live gaps
+### Known live gaps
 
 - Rate-limit (429) behavior intentionally not probed upstream.
 - No live sample of flotation-size serialization (`overall_diameter`/
@@ -85,13 +161,13 @@ and does not add to that count.
 - The `WS_API_SEARCH_MAX_PAGE_NUMBER` HTML hand-off boundary was verified
   offline only.
 
-## Repository audit
+### Repository audit
 
 Public documentation, descriptions and code comments are in English.
 Final scans found no stored API key or broken local links. The OpenAPI snapshot
 is unchanged (sha256 `6d1aef4e1bb09d96bb81ebc55b2543cce534dfc604c02a72dcb56772e3e56e22`).
 
-## Release-hardening verification (2026-12-12)
+### Release-hardening verification (2026-12-12)
 
 - **Contract parity vs live `api.tiresvote.com`:** 0 structural diffs between
   live `/v2/swagger/?format=openapi` and `docs/reference/tires-openapi-2026-09-27.json`.

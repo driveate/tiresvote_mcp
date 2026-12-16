@@ -1,0 +1,133 @@
+{
+  "data": [
+    {
+      "product": {
+        "slug": "winguard-ice-3",
+        "display": "Winguard Ice 3",
+        "brand": {
+          "slug": "nexen",
+          "display": "Nexen",
+          "price_segment": "Mid-Range"
+        },
+        "canonical_link": "https://tiresvote.com/catalog/nexen/winguard-ice-3/",
+        "season": {
+          "slug": "winter",
+          "display": "Winter"
+        },
+        "rating": {
+          "score": null,
+          "popularity": 41,
+          "tags": [
+            {
+              "slug": "ice-braking",
+              "display": "Ice Braking",
+              "connotation": "good"
+            }
+          ]
+        },
+        "tests": [
+          {
+            "slug": "2026-example-winter-test-r15",
+            "title": "2026 Example Winter Tire Test R15",
+            "year": 2026,
+            "tire_size": "185/60 R15",
+            "place": 2,
+            "recommend": true
+          },
+          {
+            "slug": "2025-example-winter-test-r15",
+            "title": "2025 Example Winter Tire Test R15",
+            "year": 2025,
+            "tire_size": "185/60 R15",
+            "place": 4,
+            "recommend": false
+          },
+          {
+            "slug": "2024-example-nordic-test",
+            "title": "2024 Example Nordic Test",
+            "year": null,
+            "tire_size": null,
+            "place": 3,
+            "recommend": null
+          },
+          {
+            "slug": "2023-example-winter-test-r15",
+            "title": "2023 Example Winter Tire Test R15",
+            "year": 2023,
+            "tire_size": "185/60 R15",
+            "place": 5,
+            "recommend": true
+          },
+          {
+            "slug": "2022-example-winter-test-r15",
+            "title": "2022 Example Winter Tire Test R15",
+            "year": 2022,
+            "tire_size": "185/60 R15",
+            "place": 1,
+            "recommend": true
+          },
+          {
+            "slug": "2021-example-winter-test-r15",
+            "title": "2021 Example Winter Tire Test R15",
+            "year": 2021,
+            "tire_size": "185/60 R15",
+            "place": 6,
+            "recommend": false
+          },
+          {
+            "slug": "2020-example-winter-test-r15",
+            "title": "2020 Example Winter Tire Test R15",
+            "year": 2020,
+            "tire_size": "185/60 R15",
+            "place": 7,
+            "recommend": null
+          }
+        ],
+        "stock": 99,
+        "fitment_notes": "must-not-leak"
+      },
+      "mode": {
+        "sizing_system": "metric",
+        "text": "185/60 R15 88T XL",
+        "tire_width": 185,
+        "aspect_ratio": 60,
+        "rim_diameter": 15.0,
+        "overall_diameter": null,
+        "section_width": null,
+        "load_index": 88,
+        "dual_load_index": null,
+        "speed_index": "T",
+        "extra_load": true,
+        "mud_and_snow": true,
+        "rim_protection": false,
+        "registrations": [
+          {
+            "eprel_id": "1973657",
+            "eprel_source": "EPREL",
+            "eprel_url": "https://evil.example/screen/product/tyres/1973657",
+            "type_id": "NEX-WI3-18560R15",
+            "tyre_class": "C1",
+            "checked": "2026-12-01",
+            "gtin": "08807622223389",
+            "gtin_source": "eprel",
+            "eu_label": {
+              "fuel_efficiency": "D",
+              "wet_grip": "C",
+              "noise_class": "B",
+              "noise_db": 70,
+              "snow_grip": true,
+              "ice_grip": false,
+              "unlisted_label_field": "must-not-leak"
+            },
+            "supplier_private_note": "must-not-leak"
+          }
+        ],
+        "internal_batch": "must-not-leak"
+      },
+      "match_debug": "must-not-leak"
+    }
+  ],
+  "meta": {
+    "count": 1
+  }
+}

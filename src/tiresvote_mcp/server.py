@@ -27,11 +27,18 @@ Usage notes:
   come from catalog/search responses — never guess a model slug from its
   display name.
 - Resolution workflow: tires_search resolves a name into brand+product
-  slugs → tires_get_tire for the card → tires_list_sizes for the variant
-  list → tires_get_pros_cons / tires_list_materials for evidence →
-  tires_list_tests + tires_get_test for professional tests. Use
+  slugs; alternatively pass exactly one gtin or eprel_id for a single exact
+  identifier lookup (never inferred from text; no unique match is not proof
+  of absence). Then use tires_get_tire for the card → tires_list_sizes for
+  the variant list → tires_get_pros_cons / tires_list_materials for evidence
+  → tires_list_tests + tires_get_test for professional tests. Use
   tires_list_brands / tires_list_regions / tires_list_performance_categories
   to resolve filter slugs, then tires_search_advanced for parametric search.
+  tires_list_sizes(include_registrations=true) adds per-variant EPREL/GTIN
+  registrations as catalog-variant evidence only — never fitment or stock;
+  their canonical EPREL links are citations, not fetch targets. A dense
+  enriched slice may use a smaller effective limit in memory; follow
+  next_offset for the continuation.
 - Follow next_offset/next_page while has_more. A partial page or slice
   does not prove absence and counters.modes == 0 does
   not prove a model has no variants — verify via tires_list_sizes. 'truncated'

@@ -23,11 +23,13 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from tiresvote_mcp.client import TiresClient
+from tiresvote_mcp.identifiers import validate_eprel_id, validate_gtin
 from tiresvote_mcp.projections import ensure_within_budget, map_search_row
-from tiresvote_mcp.response import api_page_envelope
+from tiresvote_mcp.response import api_page_envelope, exact_match_envelope
 from tiresvote_mcp.tools._annotations import SEARCH_ANNOTATIONS
 from tiresvote_mcp.tools._scope import require_client
 from tiresvote_mcp.tools.catalog import _nonblank, _nonempty, _required_text
@@ -44,8 +46,6 @@ def _validate_years(years: list[int] | None, name: str) -> list[int] | None:
     max_year = date.today().year + 2
     bad = [y for y in years if y < 1900 or y > max_year]
     if bad:
-        from fastmcp.exceptions import ToolError
-
         raise ToolError(
             f"{name} contains out-of-range year(s) {bad}: valid range is 1900–{max_year}."
         )
@@ -56,6 +56,23 @@ _PER_PAGE = Annotated[
     int,
     Field(ge=1, le=20, description="Results per API page (1–20). Default 10."),
 ]
+_SEARCH_PAGE = Annotated[
+    int,
+    Field(
+        ge=1,
+        description="API page number in text mode (>=1). Default 1. Must be 1 for an exact "
+        "gtin/eprel_id lookup.",
+    ),
+]
+_SEARCH_PER_PAGE = Annotated[
+    int,
+    Field(
+        ge=1,
+        le=20,
+        description="Results per API page in text mode (1–20). Default 10. Validated but "
+        "not sent; it has no effect in an exact gtin/eprel_id lookup.",
+    ),
+]
 
 
 def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
@@ -65,51 +82,120 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
     @mcp.tool(annotations=SEARCH_ANNOTATIONS, tags={"search"})
     async def tires_search(
         query: Annotated[
-            str,
+            str | None,
             Field(
                 min_length=1,
                 max_length=100,
+                json_schema_extra={"minLength": 1, "maxLength": 100},
                 description="Free-text model search, max 100 characters, e.g. 'pilot sport'. "
-                "Use it to resolve a name into brand+product slugs.",
+                "Use it to resolve a name into brand+product slugs. Pass exactly one of "
+                "query, gtin or eprel_id; digits in query remain text and are never "
+                "inferred as identifiers.",
             ),
-        ],
-        page: _PAGE = 1,
-        per_page: _PER_PAGE = 10,
+        ] = None,
+        page: _SEARCH_PAGE = 1,
+        per_page: _SEARCH_PER_PAGE = 10,
+        gtin: Annotated[
+            str | None,
+            Field(
+                min_length=8,
+                max_length=14,
+                pattern=r"^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$",
+                description="Exact barcode lookup: GTIN-8, UPC-A, EAN-13 or GTIN-14 as ASCII "
+                "digits with a valid GS1 check digit. Preserve leading zeros. Pass exactly "
+                "one of query, gtin or eprel_id.",
+            ),
+        ] = None,
+        eprel_id: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                max_length=12,
+                pattern=r"^[1-9][0-9]{0,11}$",
+                description="Exact EPREL registration lookup: 1 to 12 ASCII digits, positive "
+                "and without leading zeros, e.g. '1973657'. Pass exactly one of query, "
+                "gtin or eprel_id.",
+            ),
+        ] = None,
     ) -> dict:
-        """Search tire models by name.
+        """Search tire models by name, or resolve exactly one public identifier.
 
-        Rows carry ``slug``/``display``, ``brand`` slug, ``canonical_link``,
+        Pass exactly one selector. ``query`` keeps the original text search:
+        rows carry ``slug``/``display``, ``brand`` slug, ``canonical_link``,
         season/automobile-type slugs, ``year``, status flags, ``counters``,
         region slugs, ``rating`` (``score`` = CoreScore and ``popularity`` as
         separate metrics) and ``has_modes`` (always ``{}`` here — this
-        endpoint has no sizes filter).
+        endpoint has no sizes filter). Unlike ``tires_search_advanced`` this
+        search applies no discontinued/RunFlat/OE defaults — discontinued
+        models may appear in results (live-observed).
 
-        Unlike ``tires_search_advanced`` this search applies no
-        discontinued/RunFlat/OE defaults — discontinued models may appear in
-        results (live-observed).
+        ``gtin`` or ``eprel_id`` selects an exact identifier lookup instead.
+        The identifier is validated locally and makes one GET to its own exact
+        endpoint — never text search or a fallback endpoint. ``page`` must be
+        1 because at most one public match exists; ``per_page`` remains a
+        validated upper bound but has no effect on the single exact match. The
+        exact result is ``results`` with zero or one ``{product, mode}`` item,
+        ``total`` 0/1 and ``has_more`` false. ``product`` is the reduced
+        MatchedProduct projection (slugs, canonical link, rating and at most
+        five test references; ``tests_more`` counts the rest and each test
+        ``slug`` continues through ``tires_get_test``). The matched ``mode``
+        carries exactly one verified registration. No unique match means
+        exactly that — coverage is partial, so it is not proof of absence.
 
-        Follow ``next_page`` while ``has_more`` — never request a returned
-        URL. If ``pagination_limited`` is true the upstream paging cap was
-        reached; ``site_url`` (when present) is a citation link to the
+        Follow ``next_page`` while ``has_more`` in text mode — never request a
+        returned URL. If ``pagination_limited`` is true the upstream paging cap
+        was reached; ``site_url`` (when present) is a citation link to the
         TiresVote site, not a fetch target. Per-row ``regions`` and
         ``rating.tags`` are capped (``regions_more``/``tags_more`` count the
         rest; the model's ``canonical_link`` is the complete-record route).
         Responses cap at ~40 KB serialized (roughly 8–10k tokens) — lower
         ``per_page`` if a page overflows.
         """
-        payload = await client.get(
-            "/v2/tires/search/",
-            {"query": _required_text(query, "query", "'pilot sport'"), "page": page, "per_page": per_page},
-        )
+        selectors = sum(value is not None for value in (query, gtin, eprel_id))
+        if selectors != 1:
+            raise ToolError(
+                "Pass exactly one of query, gtin or eprel_id; mixed, blank or "
+                "missing selectors are not searched."
+            )
+
+        if query is not None:
+            payload = await client.get(
+                "/v2/tires/search/",
+                {
+                    "query": _required_text(query, "query", "'pilot sport'"),
+                    "page": page,
+                    "per_page": per_page,
+                },
+            )
+            return ensure_within_budget(
+                api_page_envelope(
+                    payload,
+                    page=page,
+                    per_page=per_page,
+                    map_item=map_search_row,
+                    api_base_url=client.api_origin,
+                    expected_path="/v2/tires/search/",
+                    secrets=client.secrets,
+                )
+            )
+
+        if page != 1:
+            raise ToolError(
+                "Exact identifier lookup returns at most one match; omit page or use page=1."
+            )
+        if gtin is not None:
+            identifier = validate_gtin(gtin)
+            payload = await client.get("/v2/tires/search/by_gtin/", {"gtin": identifier})
+            identifier_type = "gtin"
+        else:
+            identifier = validate_eprel_id(eprel_id)
+            payload = await client.get("/v2/tires/search/by_eprel/", {"eprel_id": identifier})
+            identifier_type = "eprel_id"
         return ensure_within_budget(
-            api_page_envelope(
+            exact_match_envelope(
                 payload,
-                page=page,
-                per_page=per_page,
-                map_item=map_search_row,
-                api_base_url=client.api_origin,
-                expected_path="/v2/tires/search/",
-                secrets=client.secrets,
+                identifier_type=identifier_type,
+                identifier=identifier,
             )
         )
 

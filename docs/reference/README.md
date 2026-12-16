@@ -1,4 +1,18 @@
-# Public contract snapshot
+# Public contract snapshots
+
+## 16 December 2026
+
+[Tires Catalog API v2](tires-openapi-2026-12-16.json) was fetched on
+2026-12-16 at 18:06:27 UTC from the [public Swagger document](https://api.wheel-size.com/v2/tires/swagger/?format=openapi)
+without credentials. The server is `api.wheel-size.com` and the base path is
+`/v2/tires`. The formatted file has SHA-256
+`a3864b0a65b489a7160cb0243ad1ca0258a6f72d865fb9acfefb770f6acdfe6c`.
+
+The 17 GET paths include two exact searches. The sizes endpoint now includes
+registration records. See [API knowledge](../api-knowledge.md) for the
+relationship between a registration, a variant and model-level evidence.
+
+## 27 September 2026
 
 - File: [tires-openapi-2026-09-27.json](tires-openapi-2026-09-27.json).
 - Source: [public Swagger 2.0 schema](https://api.wheel-size.com/v2/tires/swagger/?format=openapi).

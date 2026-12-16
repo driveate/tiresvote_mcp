@@ -35,6 +35,8 @@ from typing import Any
 
 from fastmcp.exceptions import ToolError
 
+from tiresvote_mcp.identifiers import canonical_eprel_url, validate_gtin
+
 # -- bounds -----------------------------------------------------------------
 
 # Serialized-size ceiling for one tool response. ~40 KB of JSON is roughly
@@ -46,6 +48,16 @@ MAX_RATING_TAGS = 8  # per rating block; extras via tags_more
 MAX_HAS_MODES_PER_SIZE = 8  # matched designations per requested size
 MAX_FAMILY_LINKS = 10  # successors / runflat_models
 MAX_TAGS = 12  # card/material/benchmark/participant tag lists
+MAX_MATCHED_PRODUCT_TESTS = 5  # tests embedded in an exact identifier match
+
+EU_LABEL_FIELDS = (
+    "fuel_efficiency",
+    "wet_grip",
+    "noise_class",
+    "noise_db",
+    "snow_grip",
+    "ice_grip",
+)
 
 DESCRIPTION_MAX = 4000  # product detail 'full' mode
 SUMMARY_MAX = 400  # material leads / link text / benchmark descriptions
@@ -118,6 +130,26 @@ def _require_slug(item: Mapping, what: str) -> Mapping:
             f"Unexpected Tires API response shape: {what} row is missing its 'slug'."
         )
     return item
+
+
+def _require_members(item: Mapping, keys: tuple[str, ...], what: str) -> None:
+    """Require schema-mandatory members while preserving their null values."""
+    missing = [key for key in keys if key not in item]
+    if missing:
+        raise ToolError(
+            f"Unexpected Tires API response shape: {what} is missing required "
+            f"member(s): {', '.join(missing)}."
+        )
+
+
+def _require_nonempty_string(value: Any, what: str) -> str:
+    """Require a schema-mandatory non-empty string without trimming data."""
+    if not isinstance(value, str) or not value:
+        raise ToolError(
+            f"Unexpected Tires API response shape: {what} must be a non-empty string, "
+            f"got {type(value).__name__}."
+        )
+    return value
 
 
 def _tag_slice(
@@ -274,6 +306,14 @@ def _counters(value: Any) -> dict | None:
     }
 
 
+def serialized_size(payload: Any) -> int:
+    """Return the UTF-8 serialized response size or fail as a contract error."""
+    try:
+        return len(json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise ToolError(f"Tool produced a non-serializable response: {exc}") from exc
+
+
 def ensure_within_budget(payload: Any, *, budget: int = MAX_RESPONSE_BYTES) -> Any:
     """Fail rather than emit an oversized response.
 
@@ -282,10 +322,7 @@ def ensure_within_budget(payload: Any, *, budget: int = MAX_RESPONSE_BYTES) -> A
     limit/per_page or narrow filters — bounded output must never silently
     drop identifiers or citations.
     """
-    try:
-        size = len(json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8"))
-    except (TypeError, ValueError) as exc:
-        raise ToolError(f"Tool produced a non-serializable response: {exc}") from exc
+    size = serialized_size(payload)
     if size > budget:
         raise ToolError(
             f"Response exceeded the {budget}-byte compactness budget "
@@ -394,7 +431,111 @@ def map_named_regions(value: Any) -> dict | None:
     return out
 
 
-def map_mode(item: Any) -> dict:
+def map_eu_label(value: Any) -> dict:
+    """Project the six required EU-label values with their exact scalar types.
+
+    Each documented member must be present. ``null`` remains a valid unknown
+    value per member, but a non-null class is a non-empty string, ``noise_db``
+    is an integer (not a boolean), and the grip flags are booleans.
+    """
+    value = _require_obj(value, "EU label")
+    _require_members(value, EU_LABEL_FIELDS, "EU label")
+    for key in ("fuel_efficiency", "wet_grip", "noise_class"):
+        member = value[key]
+        if member is not None and (not isinstance(member, str) or not member):
+            raise ToolError(
+                f"Unexpected Tires API response shape: EU label '{key}' must be "
+                "a non-empty string or null."
+            )
+    noise_db = value["noise_db"]
+    if noise_db is not None and (
+        not isinstance(noise_db, int) or isinstance(noise_db, bool)
+    ):
+        raise ToolError(
+            "Unexpected Tires API response shape: EU label 'noise_db' must be "
+            "an integer or null."
+        )
+    for key in ("snow_grip", "ice_grip"):
+        member = value[key]
+        if member is not None and not isinstance(member, bool):
+            raise ToolError(
+                f"Unexpected Tires API response shape: EU label '{key}' must be "
+                "a boolean or null."
+            )
+    return {key: value[key] for key in EU_LABEL_FIELDS}
+
+
+def map_registration(item: Any) -> dict:
+    """Project one per-variant EPREL/GTIN registration without flattening it.
+
+    The EPREL URL is derived from the validated registration number instead of
+    relaying the upstream ``eprel_url`` member, so the citation is always the
+    canonical European Commission product page. Required members and scalar
+    shapes are validated so missing evidence cannot become an unverified
+    ``null``; unknown extra upstream members are not surfaced.
+    """
+    item = _require_obj(item, "registration")
+    _require_members(
+        item,
+        (
+            "eprel_id",
+            "eprel_source",
+            "eprel_url",
+            "gtin",
+            "gtin_source",
+            "type_id",
+            "tyre_class",
+            "checked",
+            "eu_label",
+        ),
+        "registration",
+    )
+    for key in ("eprel_source", "eprel_url", "type_id", "tyre_class", "checked"):
+        _require_nonempty_string(item[key], f"registration '{key}'")
+
+    eprel_id = item.get("eprel_id")
+    try:
+        eprel_url = canonical_eprel_url(eprel_id)
+    except ToolError:
+        raise ToolError(
+            "Unexpected Tires API response shape: registration has an invalid 'eprel_id'."
+        ) from None
+
+    gtin = item.get("gtin")
+    gtin_source = item.get("gtin_source")
+    if gtin is not None:
+        try:
+            validate_gtin(gtin)
+        except ToolError:
+            raise ToolError(
+                "Unexpected Tires API response shape: registration 'gtin' is not "
+                "a valid GTIN with its GS1 check digit."
+            ) from None
+        if not isinstance(gtin_source, str) or gtin_source not in {"eprel", "tiresvote"}:
+            raise ToolError(
+                "Unexpected Tires API response shape: registration 'gtin_source' must be "
+                "'eprel' or 'tiresvote' when 'gtin' is present."
+            )
+    elif gtin_source is not None:
+        raise ToolError(
+            "Unexpected Tires API response shape: registration 'gtin_source' must be "
+            "null when 'gtin' is null."
+        )
+
+    return {
+        "eprel_id": eprel_id,
+        "eprel_source": _clip(item.get("eprel_source"), DISPLAY_MAX),
+        "eprel_url": eprel_url,
+        "type_id": _clip(item.get("type_id"), DISPLAY_MAX),
+        "tyre_class": _clip(item.get("tyre_class"), DISPLAY_MAX),
+        "checked": _clip(item.get("checked"), DISPLAY_MAX),
+        "gtin": gtin,
+        "gtin_source": gtin_source,
+        "eu_label": map_eu_label(item.get("eu_label")),
+    }
+
+
+def map_mode(item: Any, *, include_registrations: bool = False) -> dict:
     """A size variant (``/modes/``). Decimal geometry and units are preserved.
 
     ``sizing_system`` selects which dimension fields carry values:
@@ -402,6 +543,10 @@ def map_mode(item: Any) -> dict:
     ``rim_diameter`` (inches); flotation/lt-numeric use ``overall_diameter``,
     ``section_width`` and ``rim_diameter`` (inches). Empty upstream values
     serialize as ``null`` and stay ``null``.
+
+    With ``include_registrations``, every registration object is projected in
+    place. A missing upstream ``registrations`` member is ``null`` (unknown in
+    an older response), while a present empty array stays ``[]``.
     """
     item = _require_obj(item, "variant")
     text = item.get("text")
@@ -409,7 +554,7 @@ def map_mode(item: Any) -> dict:
         raise ToolError(
             "Unexpected Tires API response shape: variant row is missing its 'text' designation."
         )
-    return {
+    out = {
         "sizing_system": item.get("sizing_system"),
         "text": _clip(text, TEXT_MAX),
         "tire_width": item.get("tire_width"),
@@ -424,6 +569,81 @@ def map_mode(item: Any) -> dict:
         "mud_and_snow": item.get("mud_and_snow"),
         "rim_protection": item.get("rim_protection"),
     }
+    if include_registrations:
+        if "registrations" not in item:
+            out["registrations"] = None
+        else:
+            registrations = item["registrations"]
+            if not isinstance(registrations, list):
+                raise ToolError(
+                    "Unexpected Tires API response shape: variant 'registrations' "
+                    f"must be a list, got {type(registrations).__name__}."
+                )
+            out["registrations"] = [map_registration(r) for r in registrations]
+    return out
+
+
+def map_model_test(item: Any) -> dict:
+    """One model-level test reference inside an exact identifier match.
+
+    ``tire_size`` is the size used by that test, not the matched variant.
+    ``recommend`` is copied verbatim so explicit ``false`` and ``null`` remain
+    distinguishable; ``slug`` is the ``tires_get_test`` continuation.
+    """
+    item = _require_slug(_require_obj(item, "model test"), "model test")
+    _require_members(
+        item,
+        ("slug", "title", "year", "tire_size", "place", "recommend"),
+        "model test",
+    )
+    return {
+        "slug": item["slug"],
+        "title": _clip(item.get("title"), TITLE_MAX),
+        "year": item.get("year"),
+        "tire_size": _clip(item.get("tire_size"), TEXT_MAX),
+        "place": item.get("place"),
+        "recommend": item.get("recommend"),
+    }
+
+
+def map_matched_product(item: Any) -> dict:
+    """Reduced MatchedProduct projection for exact identifier lookups.
+
+    Only the documented model-level evidence is kept: identity, canonical
+    citation, season, rating (CoreScore ``null`` distinct from zero, plus
+    popularity) and at most five test references. ``tests_more`` counts the
+    omitted references; each test slug is the ``tires_get_test`` route.
+    """
+    item = _require_slug(_require_obj(item, "matched product"), "matched product")
+    _require_members(
+        item,
+        ("slug", "display", "brand", "season", "rating", "tests"),
+        "matched product",
+    )
+    brand = map_named_ref(item.get("brand"))
+    if brand is None or not brand.get("slug"):
+        raise ToolError(
+            "Unexpected Tires API response shape: matched product is missing its brand slug."
+        )
+    tests = item.get("tests")
+    if not isinstance(tests, list):
+        raise ToolError(
+            "Unexpected Tires API response shape: matched product 'tests' must be "
+            f"a list, got {type(tests).__name__}."
+        )
+    kept, omitted = _cap(tests, MAX_MATCHED_PRODUCT_TESTS, what="matched product 'tests'")
+    out = {
+        "slug": item["slug"],
+        "display": _clip(item.get("display"), DISPLAY_MAX),
+        "brand": brand,
+        "canonical_link": item.get("canonical_link"),
+        "season": map_named_ref(item.get("season")),
+        "rating": map_rating(item.get("rating")),
+        "tests": [map_model_test(test) for test in kept or []],
+    }
+    if omitted:
+        out["tests_more"] = omitted
+    return out
 
 
 # -- evidence -------------------------------------------------------------------

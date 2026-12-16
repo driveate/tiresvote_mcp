@@ -17,12 +17,14 @@ from pydantic import Field
 
 from tiresvote_mcp.client import TiresClient
 from tiresvote_mcp.projections import (
+    MAX_RESPONSE_BYTES,
     ensure_within_budget,
     map_mode,
     map_performance_category,
     map_product_card,
     map_product_row,
     map_region,
+    serialized_size,
 )
 from tiresvote_mcp.response import map_brand, slice_envelope, unwrap_report
 from tiresvote_mcp.tools._annotations import CATALOG_ANNOTATIONS
@@ -65,6 +67,35 @@ def _required_text(value: str, name: str, example: str) -> str:
     if not cleaned:
         raise ToolError(f"{name} must be a non-empty string, e.g. {example}.")
     return cleaned
+
+
+def _registration_slice_envelope(payload: object, *, limit: int, offset: int) -> dict:
+    """Slice registration-rich modes within the response budget, without refetching.
+
+    The requested ``limit`` is a maximum. If the projected slice is too large,
+    halve the effective local limit using the already-fetched upstream payload.
+    Variants are never split away from their registrations; contract errors
+    from the projection are deliberately not caught.
+    """
+    effective_limit = limit
+    while True:
+        envelope = slice_envelope(
+            payload,
+            limit=effective_limit,
+            offset=offset,
+            map_item=lambda item: map_mode(item, include_registrations=True),
+        )
+        size = serialized_size(envelope)
+        if size <= MAX_RESPONSE_BYTES:
+            return envelope
+        if effective_limit == 1:
+            raise ToolError(
+                f"Response exceeded the {MAX_RESPONSE_BYTES}-byte compactness budget "
+                f"even for a single size variant with all of its registrations "
+                f"({size} bytes serialized). The variant cannot be represented without "
+                "dropping registration evidence; no data was silently dropped."
+            )
+        effective_limit = max(1, effective_limit // 2)
 
 
 def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
@@ -299,11 +330,25 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
             Field(min_length=1, description="Model slug, e.g. 'pilot-sport-4'."),
         ],
         limit: Annotated[
-            int, Field(ge=1, le=50, description="Max variants per slice (1–50). Default 20.")
+            int,
+            Field(
+                ge=1,
+                le=50,
+                description="Max variants per slice (1–50). Default 20. With registrations, "
+                "the effective limit may be reduced locally to fit the response budget.",
+            ),
         ] = 20,
         offset: Annotated[
             int, Field(ge=0, description="Skip this many variants (0-based); follow next_offset.")
         ] = 0,
+        include_registrations: Annotated[
+            bool,
+            Field(
+                description="Local projection flag; never sent upstream. true includes every "
+                "per-variant EPREL/GTIN registration in an allowlisted projection; false "
+                "(default) preserves the original size-only rows."
+            ),
+        ] = False,
     ) -> dict:
         """List the known current size variants of one model in the catalog.
 
@@ -316,6 +361,24 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
         flotation/lt-numeric variants carry ``overall_diameter``,
         ``section_width`` and ``rim_diameter`` (inches). Index fields may be
         ``null``.
+
+        With ``include_registrations=true`` each variant additionally carries
+        ``registrations``: every confirmed registration is kept as its own
+        object (never flattened onto one code) with ``eprel_id``,
+        ``eprel_source``, canonical ``eprel_url``, ``type_id``, ``tyre_class``,
+        ``checked``, nullable ``gtin``/``gtin_source`` and the six known
+        ``eu_label`` values. ``registrations=[]`` means no confirmed public
+        registration; ``registrations=null`` means the upstream response did
+        not carry the field at all (unknown, not empty). EPREL links are
+        canonical citations — never fetch them. These registrations describe
+        catalog variants only, not warehouse stock, current market
+        availability or vehicle fitment. Registration members and scalar
+        types are validated; malformed evidence is a contract error. The
+        requested ``limit`` is a maximum: if an enriched slice would exceed
+        the same ~40 KB budget, its effective limit is reduced locally inside
+        the already-fetched response, keeping every variant together with all
+        of its registrations and using the real ``next_offset`` continuation.
+        A single oversize variant still returns an honest budget error.
 
         These are the variants the catalog currently knows — upstream omits
         discontinued variants. It proves recorded size availability for a
@@ -330,8 +393,15 @@ def register(mcp: FastMCP, client: TiresClient | None = None) -> None:
             brand=brand.strip(),
             product=product.strip(),
         )
+        if include_registrations:
+            return _registration_slice_envelope(payload, limit=limit, offset=offset)
         return ensure_within_budget(
-            slice_envelope(payload, limit=limit, offset=offset, map_item=map_mode)
+            slice_envelope(
+                payload,
+                limit=limit,
+                offset=offset,
+                map_item=map_mode,
+            )
         )
 
     @mcp.tool(annotations=CATALOG_ANNOTATIONS, tags={"catalog"})

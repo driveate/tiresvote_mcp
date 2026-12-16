@@ -478,7 +478,7 @@
    "readOnlyHint": true,
    "title": "Catalog (freely callable)"
   },
-  "description": "List the known current size variants of one model in the catalog.\n\nEach variant keeps ``sizing_system``, the original ``text``\ndesignation (e.g. '225/45 R17 94Y XL'), ``load_index``,\n``dual_load_index``, ``speed_index``, ``extra_load``,\n``mud_and_snow``, ``rim_protection`` and geometry. Metric/lt-metric\nvariants carry ``tire_width`` (mm), ``aspect_ratio`` (%) and\n``rim_diameter`` (inches, fractional values preserved);\nflotation/lt-numeric variants carry ``overall_diameter``,\n``section_width`` and ``rim_diameter`` (inches). Index fields may be\n``null``.\n\nThese are the variants the catalog currently knows — upstream omits\ndiscontinued variants. It proves recorded size availability for a\nmodel, not warehouse stock and not vehicle fitment. Follow\n``next_offset`` while ``has_more``; a short first slice does not prove\na size is absent. ``text`` designations are clipped at 120 chars —\nreal designations are far shorter, so a clipped value flags malformed\nupstream data.",
+  "description": "List the known current size variants of one model in the catalog.\n\nEach variant keeps ``sizing_system``, the original ``text``\ndesignation (e.g. '225/45 R17 94Y XL'), ``load_index``,\n``dual_load_index``, ``speed_index``, ``extra_load``,\n``mud_and_snow``, ``rim_protection`` and geometry. Metric/lt-metric\nvariants carry ``tire_width`` (mm), ``aspect_ratio`` (%) and\n``rim_diameter`` (inches, fractional values preserved);\nflotation/lt-numeric variants carry ``overall_diameter``,\n``section_width`` and ``rim_diameter`` (inches). Index fields may be\n``null``.\n\nWith ``include_registrations=true`` each variant additionally carries\n``registrations``: every confirmed registration is kept as its own\nobject (never flattened onto one code) with ``eprel_id``,\n``eprel_source``, canonical ``eprel_url``, ``type_id``, ``tyre_class``,\n``checked``, nullable ``gtin``/``gtin_source`` and the six known\n``eu_label`` values. ``registrations=[]`` means no confirmed public\nregistration; ``registrations=null`` means the upstream response did\nnot carry the field at all (unknown, not empty). EPREL links are\ncanonical citations — never fetch them. These registrations describe\ncatalog variants only, not warehouse stock, current market\navailability or vehicle fitment. Registration members and scalar\ntypes are validated; malformed evidence is a contract error. The\nrequested ``limit`` is a maximum: if an enriched slice would exceed\nthe same ~40 KB budget, its effective limit is reduced locally inside\nthe already-fetched response, keeping every variant together with all\nof its registrations and using the real ``next_offset`` continuation.\nA single oversize variant still returns an honest budget error.\n\nThese are the variants the catalog currently knows — upstream omits\ndiscontinued variants. It proves recorded size availability for a\nmodel, not warehouse stock and not vehicle fitment. Follow\n``next_offset`` while ``has_more``; a short first slice does not prove\na size is absent. ``text`` designations are clipped at 120 chars —\nreal designations are far shorter, so a clipped value flags malformed\nupstream data.",
   "input_schema": {
    "additionalProperties": false,
    "properties": {
@@ -487,9 +487,14 @@
      "minLength": 1,
      "type": "string"
     },
+    "include_registrations": {
+     "default": false,
+     "description": "Local projection flag; never sent upstream. true includes every per-variant EPREL/GTIN registration in an allowlisted projection; false (default) preserves the original size-only rows.",
+     "type": "boolean"
+    },
     "limit": {
      "default": 20,
-     "description": "Max variants per slice (1–50). Default 20.",
+     "description": "Max variants per slice (1–50). Default 20. With registrations, the effective limit may be reduced locally to fit the response budget.",
      "maximum": 50,
      "minimum": 1,
      "type": "integer"
@@ -611,33 +616,70 @@
    "readOnlyHint": true,
    "title": "Search"
   },
-  "description": "Search tire models by name.\n\nRows carry ``slug``/``display``, ``brand`` slug, ``canonical_link``,\nseason/automobile-type slugs, ``year``, status flags, ``counters``,\nregion slugs, ``rating`` (``score`` = CoreScore and ``popularity`` as\nseparate metrics) and ``has_modes`` (always ``{}`` here — this\nendpoint has no sizes filter).\n\nUnlike ``tires_search_advanced`` this search applies no\ndiscontinued/RunFlat/OE defaults — discontinued models may appear in\nresults (live-observed).\n\nFollow ``next_page`` while ``has_more`` — never request a returned\nURL. If ``pagination_limited`` is true the upstream paging cap was\nreached; ``site_url`` (when present) is a citation link to the\nTiresVote site, not a fetch target. Per-row ``regions`` and\n``rating.tags`` are capped (``regions_more``/``tags_more`` count the\nrest; the model's ``canonical_link`` is the complete-record route).\nResponses cap at ~40 KB serialized (roughly 8–10k tokens) — lower\n``per_page`` if a page overflows.",
+  "description": "Search tire models by name, or resolve exactly one public identifier.\n\nPass exactly one selector. ``query`` keeps the original text search:\nrows carry ``slug``/``display``, ``brand`` slug, ``canonical_link``,\nseason/automobile-type slugs, ``year``, status flags, ``counters``,\nregion slugs, ``rating`` (``score`` = CoreScore and ``popularity`` as\nseparate metrics) and ``has_modes`` (always ``{}`` here — this\nendpoint has no sizes filter). Unlike ``tires_search_advanced`` this\nsearch applies no discontinued/RunFlat/OE defaults — discontinued\nmodels may appear in results (live-observed).\n\n``gtin`` or ``eprel_id`` selects an exact identifier lookup instead.\nThe identifier is validated locally and makes one GET to its own exact\nendpoint — never text search or a fallback endpoint. ``page`` must be\n1 because at most one public match exists; ``per_page`` remains a\nvalidated upper bound but has no effect on the single exact match. The\nexact result is ``results`` with zero or one ``{product, mode}`` item,\n``total`` 0/1 and ``has_more`` false. ``product`` is the reduced\nMatchedProduct projection (slugs, canonical link, rating and at most\nfive test references; ``tests_more`` counts the rest and each test\n``slug`` continues through ``tires_get_test``). The matched ``mode``\ncarries exactly one verified registration. No unique match means\nexactly that — coverage is partial, so it is not proof of absence.\n\nFollow ``next_page`` while ``has_more`` in text mode — never request a\nreturned URL. If ``pagination_limited`` is true the upstream paging cap\nwas reached; ``site_url`` (when present) is a citation link to the\nTiresVote site, not a fetch target. Per-row ``regions`` and\n``rating.tags`` are capped (``regions_more``/``tags_more`` count the\nrest; the model's ``canonical_link`` is the complete-record route).\nResponses cap at ~40 KB serialized (roughly 8–10k tokens) — lower\n``per_page`` if a page overflows.",
   "input_schema": {
    "additionalProperties": false,
    "properties": {
+    "eprel_id": {
+     "anyOf": [
+      {
+       "maxLength": 12,
+       "minLength": 1,
+       "pattern": "^[1-9][0-9]{0,11}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Exact EPREL registration lookup: 1 to 12 ASCII digits, positive and without leading zeros, e.g. '1973657'. Pass exactly one of query, gtin or eprel_id."
+    },
+    "gtin": {
+     "anyOf": [
+      {
+       "maxLength": 14,
+       "minLength": 8,
+       "pattern": "^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Exact barcode lookup: GTIN-8, UPC-A, EAN-13 or GTIN-14 as ASCII digits with a valid GS1 check digit. Preserve leading zeros. Pass exactly one of query, gtin or eprel_id."
+    },
     "page": {
      "default": 1,
-     "description": "API page number (>=1). Default 1.",
+     "description": "API page number in text mode (>=1). Default 1. Must be 1 for an exact gtin/eprel_id lookup.",
      "minimum": 1,
      "type": "integer"
     },
     "per_page": {
      "default": 10,
-     "description": "Results per API page (1–20). Default 10.",
+     "description": "Results per API page in text mode (1–20). Default 10. Validated but not sent; it has no effect in an exact gtin/eprel_id lookup.",
      "maximum": 20,
      "minimum": 1,
      "type": "integer"
     },
     "query": {
-     "description": "Free-text model search, max 100 characters, e.g. 'pilot sport'. Use it to resolve a name into brand+product slugs.",
+     "anyOf": [
+      {
+       "maxLength": 100,
+       "minLength": 1,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Free-text model search, max 100 characters, e.g. 'pilot sport'. Use it to resolve a name into brand+product slugs. Pass exactly one of query, gtin or eprel_id; digits in query remain text and are never inferred as identifiers.",
      "maxLength": 100,
-     "minLength": 1,
-     "type": "string"
+     "minLength": 1
     }
    },
-   "required": [
-    "query"
-   ],
    "type": "object"
   },
   "tags": [

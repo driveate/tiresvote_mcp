@@ -33,6 +33,37 @@ Exactly 12 read-only tools, all prefixed `tires_`:
 Parameters, projections and upstream mapping:
 [docs/tools-inventory.md](docs/tools-inventory.md).
 
+### Find a tire by barcode or EU label
+
+This feature is available in the source preview. The published v0.1.0
+package supports text search and size lists. To try the new arguments, run
+the server from this checkout.
+
+Use `tires_search` with one argument per lookup. Send identifiers as
+strings to preserve leading zeros. These examples resolve to the same
+Nexen Winguard Ice 3 in 185/60 R15 88T XL.
+
+| Known identifier | Arguments |
+| --- | --- |
+| EAN-13 | `{"gtin":"8807622223389"}` |
+| GTIN-14 | `{"gtin":"08807622223389"}` |
+| EPREL registration | `{"eprel_id":"1973657"}` |
+
+The result pairs the model with a single variant and its matching
+registration. An empty result means the catalog has no unique public
+match. Use `query` to search by name as before.
+
+To see all registrations for each size, call `tires_list_sizes` with
+`{"brand":"nexen","product":"winguard-ice-3","include_registrations":true}`.
+The default response still contains size information only. A page may
+contain fewer variants than requested so that every registration for a
+variant stays together. Follow `next_offset` while `has_more` is true.
+
+Registrations describe catalog variants. Check stock with a retailer and
+vehicle compatibility with the Wheel Fitment API.
+
+### Response limits
+
 Responses are compact bounded projections — every tool response is capped
 at 40,000 serialized bytes (the ~8k-token per-response budget is an
 approximate target, not a hard guarantee) and reports `has_more`/

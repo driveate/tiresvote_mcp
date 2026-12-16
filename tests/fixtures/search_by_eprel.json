@@ -1,0 +1,77 @@
+{
+  "data": [
+    {
+      "product": {
+        "slug": "winguard-ice-3",
+        "display": "Winguard Ice 3",
+        "brand": {
+          "slug": "nexen",
+          "display": "Nexen",
+          "price_segment": "Mid-Range"
+        },
+        "canonical_link": "https://tiresvote.com/catalog/nexen/winguard-ice-3/",
+        "season": {
+          "slug": "winter",
+          "display": "Winter"
+        },
+        "rating": {
+          "score": 0,
+          "popularity": 0,
+          "tags": []
+        },
+        "tests": [
+          {
+            "slug": "2026-example-winter-test-r15",
+            "title": "2026 Example Winter Tire Test R15",
+            "year": 2026,
+            "tire_size": "185/60 R15",
+            "place": 2,
+            "recommend": true
+          }
+        ],
+        "stock": 99,
+        "fitment_notes": "must-not-leak"
+      },
+      "mode": {
+        "sizing_system": "metric",
+        "text": "185/60 R15 88T XL",
+        "tire_width": 185,
+        "aspect_ratio": 60,
+        "rim_diameter": 15.0,
+        "overall_diameter": null,
+        "section_width": null,
+        "load_index": 88,
+        "dual_load_index": null,
+        "speed_index": "T",
+        "extra_load": true,
+        "mud_and_snow": true,
+        "rim_protection": false,
+        "registrations": [
+          {
+            "eprel_id": "1973657",
+            "eprel_source": "EPREL",
+            "eprel_url": "https://evil.example/screen/product/tyres/1973657",
+            "type_id": "NEX-WI3-18560R15",
+            "tyre_class": "C1",
+            "checked": "2026-12-01",
+            "gtin": null,
+            "gtin_source": null,
+            "eu_label": {
+              "fuel_efficiency": null,
+              "wet_grip": "C",
+              "noise_class": null,
+              "noise_db": null,
+              "snow_grip": false,
+              "ice_grip": null
+            },
+            "supplier_private_note": "must-not-leak"
+          }
+        ],
+        "internal_batch": "must-not-leak"
+      }
+    }
+  ],
+  "meta": {
+    "count": 1
+  }
+}

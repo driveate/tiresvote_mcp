@@ -1,5 +1,33 @@
 # Live validation of the public Tires API
 
+## 16 December 2026
+
+The [current Swagger document](reference/tires-openapi-2026-12-16.json)
+was retrieved without a key. All 17 public GET operations returned HTTP
+200 with the expected envelope using a configured key. The modes and both
+identifier searches returned HTTP 403 without it. Parameter checks covered
+missing, malformed, mixed and duplicate identifiers, all rejected with
+HTTP 400. Correctly formed unknown or withheld identifiers returned an
+empty list with `meta.count` equal to zero.
+
+* GTIN `8807622223389`, padded GTIN `08807622223389` and EPREL `1973657`
+  identified the same Nexen Winguard Ice 3 variant, `185/60 R15 88T XL`.
+  All 86 previously observed variants retained their order and values.
+  The new registrations contained 81 records with 47 public barcodes.
+* For Continental PremiumContact 2, GTIN `4019238290455` returned just
+  registration `1774436`. The full variant list included rows with several
+  separate registrations. EPREL `2749363` returned a variant with a null GTIN.
+* Continental WinterContact TS 870 and Michelin Primacy 4 returned 27 and
+  31 model tests respectively. For each, the first test's size, place and
+  recommendation agreed with the test detail endpoint. The tested size
+  differed from the size identified by the barcode.
+
+The production service returned `Cache-Control` with `no-store` on these
+searches and the modes response. The September caching observations below
+are historical. Counts and examples describe the sample on the check date.
+
+## 27 September 2026
+
 Snapshot taken 2026-09-27 against production
 `https://api.wheel-size.com/v2/tires/` using `scripts/probe_live_contracts.py`
 (stdlib GET only). 74 serialized GET requests were recorded, timestamped

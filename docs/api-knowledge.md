@@ -1,5 +1,45 @@
 # Tires API knowledge for the MCP server
 
+## Exact identifiers and registrations, 16 December 2026
+
+The [December contract](reference/tires-openapi-2026-12-16.json) and
+[production checks](live-validation.md) update the September evidence below.
+The public service still uses `/v2/tires/` and the same `user_key`.
+
+* Use `search/by_gtin/` with one `gtin` string. Preserve leading zeros.
+  GTIN-8, UPC-A, EAN-13 and GTIN-14 use 8, 12, 13 and 14 ASCII digits,
+  including the check digit. Equivalent zero-padded forms resolve to
+  the same registration.
+* Use `search/by_eprel/` with one `eprel_id` string of 1 to 12 ASCII digits,
+  starting with a nonzero digit. A registration may have no public GTIN.
+* Both endpoints return a single `{product, mode}` in `data` or an empty
+  list, with the corresponding `meta.count`. They take no paging arguments.
+  A valid identifier without a unique public match gives HTTP 200 and an
+  empty list. Coverage is partial and disputed barcodes can be withheld.
+  The catalog rejects invalid, mixed and repeated identifiers with HTTP 400.
+* In an exact match, `mode.registrations` contains just the matching
+  registration. In `catalog/{brand}/{product}/modes/`, one variant can
+  have zero, one or several registrations. Keep each label attached to its
+  own registration. An empty list means no registration was returned for
+  this variant. A missing field in an older payload leaves coverage unknown.
+* The European Commission's EPREL registry supplies the label. Preserve
+  `eprel_source`, `eprel_url` and `checked`. Use `gtin_source` for the
+  barcode mapping. A missing label field and a negative grip flag have
+  different meanings. The check date describes a snapshot.
+* Ratings and published tests describe the tire model. Check `tire_size`
+  on each test before comparing it with the matched variant. A match
+  establishes neither vehicle fitment nor inventory at a store.
+
+The December schema declares `counters.modes` as an integer and allows
+null rating scores. In a registration without a barcode, both `gtin` and
+`gtin_source` are null. The latter value is explicitly allowed by the enum
+as well as by `x-nullable`. Publication dates contain only the date
+(`YYYY-MM-DD`). The older warning about inferring variant availability
+from the count still applies. Both exact searches and the modes response
+returned `no-store` in December.
+
+## September 2026 baseline
+
 Working document for `tiresvote_mcp`. For each non-obvious claim the source of
 knowledge is indicated: **schema** — the captured OpenAPI snapshot
 ([reference/tires-openapi-2026-09-27.json](reference/tires-openapi-2026-09-27.json)),

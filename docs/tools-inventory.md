@@ -17,7 +17,7 @@ slug normalization.
 | `tires_list_brand_tires` | `/catalog/{brand}/` | catalog |
 | `tires_get_tire` | `/catalog/{brand}/{product}/` | catalog |
 | `tires_list_sizes` | `/catalog/{brand}/{product}/modes/` | catalog |
-| `tires_search` | `/search/` | search |
+| `tires_search` | `/search/`, `/search/by_gtin/` or `/search/by_eprel/` | search |
 | `tires_search_advanced` | `/search/advanced/` | search |
 | `tires_get_pros_cons` | `/catalog/{brand}/{product}/bnb/` | evidence |
 | `tires_list_materials` | `/catalog/{brand}/{product}/materials/` | evidence |
@@ -32,7 +32,9 @@ A generic read-any-path tool is also not part of the interface.
 ## Common parameters and bounds
 
 - API pagination: `page: int = 1` (>=1), `per_page: int = 10` (1–20). Sent
-  upstream; never re-sliced locally.
+  upstream in paginated modes without local slicing. For an exact identifier
+  lookup, `page` must be 1 and neither pagination
+  parameter is sent upstream.
 - MCP pagination of complete upstream lists: `limit: int = 20` (1–50),
   `offset: int = 0` (>=0). These parameters are not sent upstream.
 - Arrays: standard MCP JSON Schema `array` + `items`; HTTP — repeated
@@ -110,17 +112,75 @@ The response preserves `sizing_system`, `text`, geometry, load/speed indices,
 XL, M+S and rim protection. Fractional diameters are allowed in the response;
 `dual_load_index` appears on lt-metric variants. These are the known current
 variants from the catalog; upstream excludes discontinued variants. This tool
-cannot check warehouse stock.
+cannot check warehouse stock or vehicle fitment.
+
+The local option `include_registrations` defaults to `false`. It never goes
+to the upstream service. Omit it or pass `false` to keep the original size
+rows. With `true`, every registration stays inside its own variant. An empty
+`registrations` array means that the upstream response lists no confirmed
+registrations for that variant. If an older response omits the field, MCP
+returns `registrations: null` to indicate unknown coverage.
+
+Each registration has nine required members.
+
+| Fields | Validation and interpretation |
+| --- | --- |
+| `eprel_id`, `eprel_source`, `eprel_url` | A registration number and two nonempty strings. The server builds the citation from the checked ID using `https://eprel.ec.europa.eu/screen/product/tyres/{eprel_id}`. It never follows an upstream link. |
+| `type_id`, `tyre_class`, `checked` | Nonempty strings for the type identifier, tire class and date of the source snapshot. |
+| `gtin`, `gtin_source` | Both null when a verified barcode is unavailable. A valid GTIN must have a source of `eprel` or `tiresvote`. |
+| `eu_label` | All six fields below must be present. Each can have a null value. |
+
+The three grades `fuel_efficiency`, `wet_grip` and `noise_class` are
+nonempty strings when known. `noise_db` must be an integer. The grip
+flags `snow_grip` and `ice_grip` are booleans. The projection preserves
+`false`, zero and null separately. It ignores unrecognized keys and
+reports a contract error for a missing member or a malformed value.
+
+An enriched page can contain fewer variants than requested. The server
+reduces the page size in memory using the same upstream response until
+the page fits the 40,000-byte limit. Each variant stays with all of its
+registrations. The returned `limit` is the effective limit. Use the
+returned `next_offset` while `has_more` is true. The usual meanings of
+`total`, `available_count` and `truncated` still apply. A single variant
+that exceeds the budget with its registrations causes a tool error.
 
 ## `tires_search`
 
-`query` (str) is required, max 100 characters (`QuerySearchFilterSerializer` in
-`src/apps/api/v2/search/serializers.py` of the TiresVote repository; the Swagger
-snapshot lost `maxLength`); API `page`/`per_page`.
-Search is used to resolve a name into `brand` + `product`, including cases with
-several similar models. The response contains compact cards, rating and links.
-Unlike `tires_search_advanced`, text search applies no discontinued/RunFlat/OE
-defaults — discontinued models may appear (live-observed).
+Supply exactly one of `query`, `gtin` or `eprel_id`. Missing, blank or
+mixed selectors fail locally. A query containing digits remains a text
+search. Exact lookups never fall back to text search.
+
+Text mode uses upstream `page` and `per_page` pagination and returns
+compact model cards with ratings and links. Use it to turn a name into
+`brand` and `product` slugs. The upstream `QuerySearchFilterSerializer`
+limits the query to 100 characters. Results may include discontinued
+models because this route applies no default discontinued, RunFlat or
+original equipment filters.
+
+For an exact lookup the client validates the identifier before sending
+a request. Each valid lookup uses a single endpoint with the selected
+identifier and the usual authentication.
+
+| Selector | Validation | GET path |
+| --- | --- | --- |
+| `gtin` | GTIN-8, UPC-A, EAN-13 or GTIN-14. Use 8, 12, 13 or 14 ASCII digits including the GS1 mod-10 check digit. Preserve leading zeros. Repeated-digit placeholders are invalid. | `/search/by_gtin/` |
+| `eprel_id` | A string of 1 to 12 ASCII digits starting with a nonzero digit. | `/search/by_eprel/` |
+
+In exact mode `page` must be 1. The tool validates the range of `per_page`
+but sends neither argument upstream. The result contains `results` with
+zero or one `{product, mode}` pair, `total` of 0 or 1 and `has_more: false`.
+An empty result means the catalog has no unique public match. Coverage
+is partial. The tool requires `meta.count` to agree with the upstream
+`data` array. A match must contain exactly one registration for the
+requested identifier, allowing for equivalent zero-padded GTINs. A
+mismatch raises a contract error.
+
+The product includes model and brand identifiers, display names, season,
+a canonical link, rating and up to five model test references. CoreScore
+can be null or zero. `tests_more` counts any additional tests. Each test
+keeps its `slug`, `title`, `year`, `tire_size`, `place` and `recommend`.
+Use `tires_get_test` with the test slug for details. The size used by the
+test may differ from the matched variant.
 
 ## `tires_search_advanced`
 

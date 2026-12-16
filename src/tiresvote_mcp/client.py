@@ -65,6 +65,8 @@ ALLOWED_PATHS = frozenset(
         f"{API_PREFIX}/catalog/{{brand}}/{{product}}/materials/",
         f"{API_PREFIX}/search/",
         f"{API_PREFIX}/search/advanced/",
+        f"{API_PREFIX}/search/by_eprel/",
+        f"{API_PREFIX}/search/by_gtin/",
         f"{API_PREFIX}/regions/",
         f"{API_PREFIX}/performance-categories/",
         f"{API_PREFIX}/tests/",

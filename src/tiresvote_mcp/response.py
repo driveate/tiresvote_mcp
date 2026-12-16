@@ -28,13 +28,15 @@ and all surfaced links go through secret/``user_key`` redaction.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from fastmcp.exceptions import ToolError
 
 from tiresvote_mcp.client import SITE_HOSTS, sanitize_url, scrub_data
+from tiresvote_mcp.identifiers import gtin_digit_format, same_gtin_with_zero_padding
+from tiresvote_mcp.projections import map_matched_product, map_mode
 
 
 def unwrap_report(payload: Any) -> tuple[Any, dict]:
@@ -184,6 +186,95 @@ def api_page_envelope(
     else:
         envelope["pagination_limited"] = True
         envelope["hint"] = "Upstream returned an unrecognized next-page link; API navigation stopped."
+    return envelope
+
+
+def exact_match_envelope(
+    payload: Any,
+    *,
+    identifier_type: str,
+    identifier: str,
+) -> dict:
+    """Validate and project the exact GTIN/EPREL lookup report.
+
+    The upstream contract is deliberately narrow: ``data`` has zero or one
+    ``{product, mode}`` match and ``meta.count`` must agree exactly. Structural
+    problems are contract errors — never a false ``total: 0`` no-match.
+    """
+    data, meta = unwrap_report(payload)
+    items = _require_list(data, "an exact identifier lookup")
+    if len(items) > 1:
+        raise ToolError(
+            "Unexpected Tires API response shape: exact identifier lookup returned "
+            f"{len(items)} matches; at most one is allowed."
+        )
+    count = meta.get("count")
+    if not isinstance(count, int) or isinstance(count, bool) or count not in (0, 1):
+        raise ToolError(
+            "Unexpected Tires API response shape: exact lookup 'meta.count' must be 0 or 1."
+        )
+    if count != len(items):
+        raise ToolError(
+            "Unexpected Tires API response shape: exact lookup 'meta.count' "
+            f"is {count}, but data contains {len(items)} match(es)."
+        )
+
+    results: list[dict] = []
+    if count == 1:
+        match = items[0]
+        if not isinstance(match, Mapping):
+            raise ToolError(
+                "Unexpected Tires API response shape: exact lookup match must be an object."
+            )
+        product = match.get("product")
+        mode = match.get("mode")
+        if not isinstance(product, Mapping) or not isinstance(mode, Mapping):
+            raise ToolError(
+                "Unexpected Tires API response shape: exact lookup match requires "
+                "product and mode objects."
+            )
+        registrations = mode.get("registrations")
+        if not isinstance(registrations, list) or len(registrations) != 1:
+            raise ToolError(
+                "Unexpected Tires API response shape: exact lookup mode must contain "
+                "exactly one matched registration."
+            )
+        registration = registrations[0]
+        if not isinstance(registration, Mapping):
+            raise ToolError(
+                "Unexpected Tires API response shape: matched registration must be an object."
+            )
+        if identifier_type == "gtin":
+            registration_gtin = registration.get("gtin")
+            if not gtin_digit_format(registration_gtin) or not same_gtin_with_zero_padding(
+                identifier, registration_gtin
+            ):
+                raise ToolError(
+                    "Unexpected Tires API response shape: matched registration does not "
+                    "correspond to the requested GTIN."
+                )
+        elif registration.get("eprel_id") != identifier:
+            raise ToolError(
+                "Unexpected Tires API response shape: matched registration does not "
+                "correspond to the requested EPREL registration number."
+            )
+        results.append(
+            {
+                "product": map_matched_product(product),
+                "mode": map_mode(mode, include_registrations=True),
+            }
+        )
+
+    envelope: dict[str, Any] = {
+        "results": results,
+        "total": count,
+        "has_more": False,
+    }
+    if count == 0:
+        envelope["note"] = (
+            "No unique public catalog match for this identifier. Coverage is partial, "
+            "so this is not proof of absence."
+        )
     return envelope
 
 
