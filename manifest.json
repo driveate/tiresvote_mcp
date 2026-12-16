@@ -2,7 +2,7 @@
   "name": "tiresvote-mcp",
   "display_name": "TiresVote Tire Catalog & Tests",
   "description": "MCP server for the TiresVote tire catalog, known size variants, community pros/cons, related materials, and independent professional tire tests",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "WHEEL SIZE KZ LLP",
     "url": "https://tiresvote.com"
