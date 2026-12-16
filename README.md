@@ -2,12 +2,9 @@
 
 Independent MCP server for the TiresVote tire catalog and professional tire
 tests, served over stdio via FastMCP. Read-only access to the public Tires
-API (`https://api.wheel-size.com/v2/tires/`).
+Catalog API v2 (`https://api.wheel-size.com/v2/tires/`).
 
-**Status: v0.1.0 published on [PyPI](https://pypi.org/project/tiresvote-mcp/).**
-12 tools, four workflow prompts, a status resource, an offline test suite, an
-opt-in 12-request live smoke suite, CI and wheel/sdist artifacts — all verified;
-the reproducible record is in [docs/validation.md](docs/validation.md).
+[Install from PyPI](https://pypi.org/project/tiresvote-mcp/) · [Tool reference](https://github.com/driveate/tiresvote_mcp/blob/main/docs/tools-inventory.md) · [Validation](https://github.com/driveate/tiresvote_mcp/blob/main/docs/validation.md)
 
 ## Product
 
@@ -31,13 +28,13 @@ Exactly 12 read-only tools, all prefixed `tires_`:
 | Evidence | `tires_get_pros_cons`, `tires_list_materials`, `tires_list_tests`, `tires_get_test` |
 
 Parameters, projections and upstream mapping:
-[docs/tools-inventory.md](docs/tools-inventory.md).
+[docs/tools-inventory.md](https://github.com/driveate/tiresvote_mcp/blob/main/docs/tools-inventory.md).
 
 ### Find a tire by barcode or EU label
 
-This feature is available in the source preview. The published v0.1.0
-package supports text search and size lists. To try the new arguments, run
-the server from this checkout.
+Barcode lookup, EPREL lookup and size registrations require version
+0.2.0 or later. Existing clients can continue to use text search and the
+default size list.
 
 Use `tires_search` with one argument per lookup. Send identifiers as
 strings to preserve leading zeros. These examples resolve to the same
@@ -167,7 +164,7 @@ or the installed entry point directly:
 | `TIRES_API_HOST_HEADER` | no | Explicit `Host` header for local routing/gateways |
 
 The server reads the **process environment only** — `.env` files are not
-auto-loaded; [.env.example](.env.example) documents the variables but is not
+auto-loaded; [.env.example](https://github.com/driveate/tiresvote_mcp/blob/main/.env.example) documents the variables but is not
 a config mechanism. Set the key in the MCP client's server `env` block (as
 above) or in the process environment.
 
@@ -221,11 +218,11 @@ present; the default suite stays offline even if the key is set:
 WHEELSIZE_API_KEY='<your key>' uv run pytest -m integration --run-live
 ```
 
-This smoke passed on 2026-09-27 (2 tests, 12 GETs) — details and totals in
-[docs/validation.md](docs/validation.md). Upstream contract evidence (74
-serialized GET probes on all 12 endpoints) is in
-[docs/live-validation.md](docs/live-validation.md); the bounded probe
-helper is [scripts/probe_live_contracts.py](scripts/probe_live_contracts.py).
+See the [validation record](https://github.com/driveate/tiresvote_mcp/blob/main/docs/validation.md) for the 12-request smoke
+suite and the [live results](https://github.com/driveate/tiresvote_mcp/blob/main/docs/live-validation.md) for the 17 public
+GET operations checked on 16 December 2026. The
+[contract probe](https://github.com/driveate/tiresvote_mcp/blob/main/scripts/probe_live_contracts.py) covers the original
+endpoints.
 
 ### Known gaps
 
@@ -237,17 +234,17 @@ helper is [scripts/probe_live_contracts.py](scripts/probe_live_contracts.py).
 
 ## Documentation
 
-- [AGENTS.md](AGENTS.md) — where an agent should start and which docs to read.
-- [CONTEXT.md](CONTEXT.md) — domain terminology.
-- [Architecture](docs/architecture.md) — modules, configuration and workflows.
-- [Tool contracts](docs/tools-inventory.md) — the 12 tools and parameter mapping.
-- [API knowledge](docs/api-knowledge.md) — formats, limits, errors and data provenance.
-- [Validation record](docs/validation.md) — reproducible checks and outcomes.
-- [Live validation](docs/live-validation.md) — recorded production evidence.
-- [Scenario checks](docs/scenarios.md) — manual tool-choice evaluation.
-- [Implementation plan](docs/implementation-plan.md) — stages and acceptance criteria.
-- [Separation ADR](docs/adr/0001-independent-mcp.md) — why this is a separate product.
-- [Swagger snapshot](docs/reference/README.md) — offline schema reference.
+- [AGENTS.md](https://github.com/driveate/tiresvote_mcp/blob/main/AGENTS.md) — where an agent should start and which docs to read.
+- [CONTEXT.md](https://github.com/driveate/tiresvote_mcp/blob/main/CONTEXT.md) — domain terminology.
+- [Architecture](https://github.com/driveate/tiresvote_mcp/blob/main/docs/architecture.md) — modules, configuration and workflows.
+- [Tool contracts](https://github.com/driveate/tiresvote_mcp/blob/main/docs/tools-inventory.md) — the 12 tools and parameter mapping.
+- [API knowledge](https://github.com/driveate/tiresvote_mcp/blob/main/docs/api-knowledge.md) — formats, limits, errors and data provenance.
+- [Validation record](https://github.com/driveate/tiresvote_mcp/blob/main/docs/validation.md) — reproducible checks and outcomes.
+- [Live validation](https://github.com/driveate/tiresvote_mcp/blob/main/docs/live-validation.md) — recorded production evidence.
+- [Scenario checks](https://github.com/driveate/tiresvote_mcp/blob/main/docs/scenarios.md) — manual tool-choice evaluation.
+- [Implementation plan](https://github.com/driveate/tiresvote_mcp/blob/main/docs/implementation-plan.md) — stages and acceptance criteria.
+- [Separation ADR](https://github.com/driveate/tiresvote_mcp/blob/main/docs/adr/0001-independent-mcp.md) — why this is a separate product.
+- [Swagger snapshot](https://github.com/driveate/tiresvote_mcp/blob/main/docs/reference/README.md) — offline schema reference.
 
 ## API
 
@@ -258,4 +255,4 @@ responses, logs or stored fixtures.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/driveate/tiresvote_mcp/blob/main/LICENSE).
